@@ -57,7 +57,7 @@ h1,h2,h3{font-family:var(--f-display);line-height:1.25;margin:0;text-wrap:balanc
 .role-pill svg{width:16px;height:16px;color:var(--brand)}
 @media (max-width:820px){
   .tabs{position:fixed;inset-inline:0;bottom:0;margin:0;gap:0;background:var(--surface);border-top:1px solid var(--line);padding:6px max(8px,env(safe-area-inset-left,0px)) calc(6px + env(safe-area-inset-bottom,0px));justify-content:space-around;z-index:30}
-  .tab{flex-direction:column;gap:2px;font-size:11.5px;padding:6px 10px;border-radius:12px;min-width:64px}
+  .tab{flex-direction:column;gap:2px;font-size:11.5px;padding:6px 6px;border-radius:12px;min-width:56px}
   .role-pill span{display:none}
   .brand small{display:none}
 }
@@ -189,6 +189,24 @@ let piToken=null;               // kept in memory only, never stored
 
 /* ---------- translations ---------- */
 const T={
+ t_tasks:['المهام','Tasks'],tasks_h:['مهام صغيرة بمكافآت Pi','Micro-tasks paid in Pi'],
+ tasks_d:['أنجز مهمة قصيرة واكسب Pi، أو انشر مهمة وادفع المكافأة مقدماً كضمان.','Complete a short task and earn Pi, or post one and fund the reward upfront as escrow.'],
+ post_task:['انشر مهمة','Post a task'],tk_open:['المهام المتاحة','Open tasks'],tk_mine:['مهامي','My tasks'],tk_reward:['المكافأة','Reward'],
+ tk_days:['{n} يوم للتسليم','{n} days to deliver'],tk_take:['تقبّل المهمة','Take this task'],tk_taken:['تم قبول المهمة','Task taken'],
+ tk_work_l:['رابط أو وصف عملك','Link or description of your work'],tk_submit:['سلّم العمل','Submit work'],tk_submitted:['تم تسليم العمل','Work submitted'],
+ tk_need_work:['اكتب رابط أو وصف عملك','Enter a link or description of your work'],
+ tk_wait:['بانتظار موافقة صاحب المهمة.','Waiting for the task owner’s approval.'],tk_sim:['(تجريبي) محاكاة موافقة صاحب المهمة','(Demo) Simulate owner approval'],
+ tk_paid:['تم الصرف (محاكاة): {n} π','Released (simulated): {n} π'],tk_funded:['مموّلة مسبقاً','Funded upfront'],
+ tk_state_taken:['قيد التنفيذ','In progress'],tk_state_sub:['تم التسليم','Submitted'],tk_state_paid:['مكتملة','Completed'],
+ tk_empty_mine:['لا توجد مهام هنا بعد','No tasks here yet'],tk_title:['عنوان المهمة','Task title'],tk_reward_l:['المكافأة (π)','Reward (π)'],tk_days_l:['مدة التسليم (أيام)','Delivery time (days)'],
+ tk_fund_note:['ستدفع المكافأة الآن بعملة Pi كضمان قبل نشر المهمة.','You will pay the reward in Pi now as escrow before the task is published.'],
+ tk_publish:['ادفع وانشر','Pay and publish'],tk_need:['املأ العنوان والوصف ومكافأة بين 0.1 و 100','Fill in the title, description and a reward between 0.1 and 100'],tk_posted:['تم نشر المهمة','Task published'],
+ tip_btn:['أرسل Pi','Send Pi'],tip_t:['إرسال Pi إلى','Send Pi to'],tip_amt:['المبلغ','Amount'],
+ tip_note:['تجريبي: يُدفع المبلغ إلى محفظة التطبيق التجريبية ويُسجَّل لصالح المستلم في السجل. التحويل المباشر للمستلم يحتاج خادماً لاحقاً.','Test mode: the amount is paid to the app’s test wallet and recorded for the recipient in the ledger. Direct payout to the recipient needs a server later.'],
+ tip_send:['إرسال','Send'],tip_bad:['اكتب مبلغاً بين 0.1 و 100','Enter an amount between 0.1 and 100'],pay_ok2:['تمت العملية بنجاح','Payment complete'],
+ pl_h:['سجل المدفوعات','Payment history'],pl_none:['لا توجد مدفوعات بعد','No payments yet'],pl_feature:['تمييز إعلان','Featured job'],pl_tip:['إرسال إلى','Sent to'],
+ pl_task:['تمويل مهمة','Task funding'],pl_earn:['مكافأة مهمة (محاكاة)','Task reward (simulated)'],pl_paid:['المدفوع','Paid'],pl_earned:['المكتسب (محاكاة)','Earned (simulated)'],
+ f_pi:['الراتب يُدفع بعملة Pi (π)','Salary is paid in Pi (π)'],f_pi_only:['يدفع بالباي','Pays in Pi'],pay_app:['أرسل دفعة Pi','Send Pi payment'],
  geo_btn:['استخدم موقعي','Use my location'],geo_set:['تم تحديد موقعك','Your location is set'],geo_unset:['لم يتم تحديد موقعك بعد','Location not set yet'],
  geo_denied:['تعذّر تحديد الموقع. فعّل إذن الموقع وحاول مرة أخرى.','Could not get your location. Allow location access and try again.'],
  geo_none:['هذا المتصفح لا يدعم تحديد الموقع','This browser does not support location'],
@@ -295,14 +313,14 @@ const QUOTE_E=['فريق ناجح يبدأ بإعلان واضح وصادق.','A
 const sk=(a,b)=>[a,b||a];
 const SEED=[
  {id:'j1',ago:0,title:['مطوّر واجهات أمامية','Front-end Developer'],co:['نبض التقنية','Nabd Tech'],loc:['الرياض','Riyadh'],cat:'tech',type:'full',remote:false,sal:['9,000 – 14,000 ريال','SAR 9,000 – 14,000'],sk:[sk('جافاسكربت','JavaScript'),sk('رياكت','React'),sk('CSS'),sk('جيت','Git')],d:['نبحث عن مطوّر يبني واجهات سريعة وسهلة الاستخدام لمنتجات تخدم آلاف المستخدمين.\nالعمل ضمن فريق صغير بروح تعاونية وتدريب مستمر.','We are looking for a developer to build fast, friendly interfaces for products used by thousands.\nYou will join a small collaborative team with continuous learning.']},
- {id:'j2',ago:1,title:['مصمم جرافيك','Graphic Designer'],co:['استوديو ألوان','Alwan Studio'],loc:['القاهرة','Cairo'],cat:'design',type:'freelance',remote:true,sal:['حسب المشروع','Per project'],sk:[sk('فوتوشوب','Photoshop'),sk('إليستريتر','Illustrator'),sk('هوية بصرية','Branding')],d:['تصميم هويات وإعلانات لعلامات تجارية ناشئة. نرحب بالمصممين المستقلين من أي مكان.','Design identities and ads for emerging brands. Freelancers from anywhere are welcome.']},
+ {id:'j2',ago:1,title:['مصمم جرافيك','Graphic Designer'],co:['استوديو ألوان','Alwan Studio'],loc:['القاهرة','Cairo'],cat:'design',type:'freelance',remote:true,sal:['3 – 8 π للمشروع','3 – 8 π per project'],payPi:true,sk:[sk('فوتوشوب','Photoshop'),sk('إليستريتر','Illustrator'),sk('هوية بصرية','Branding')],d:['تصميم هويات وإعلانات لعلامات تجارية ناشئة. نرحب بالمصممين المستقلين من أي مكان.','Design identities and ads for emerging brands. Freelancers from anywhere are welcome.']},
  {id:'j3',ago:2,title:['أخصائي تسويق رقمي','Digital Marketing Specialist'],co:['متجر سحاب','Sahab Store'],loc:['دبي','Dubai'],cat:'marketing',type:'full',remote:false,sal:['8,000 – 12,000 درهم','AED 8,000 – 12,000'],sk:[sk('تحسين محركات البحث','SEO'),sk('وسائل التواصل','Social media'),sk('التحليلات','Analytics'),sk('كتابة المحتوى','Content')],d:['إدارة الحملات الإعلانية وتنمية حضور المتجر على المنصات الاجتماعية وقياس النتائج أسبوعياً.','Run ad campaigns, grow the store presence on social platforms and report results weekly.']},
  {id:'j4',ago:3,title:['محاسب','Accountant'],co:['مجموعة الأمانة','Al Amana Group'],loc:['الخرطوم','Khartoum'],cat:'finance',type:'full',remote:false,sal:['حسب الخبرة','Based on experience'],sk:[sk('إكسل','Excel'),sk('محاسبة','Accounting'),sk('تقارير مالية','Reporting')],d:['مسك الدفاتر وإعداد التقارير الشهرية ومتابعة الفواتير والمصروفات.','Bookkeeping, monthly reports and tracking invoices and expenses.']},
  {id:'j5',ago:4,title:['ممرض / ممرضة','Registered Nurse'],co:['مستشفى الشفاء','Shifa Hospital'],loc:['عمّان','Amman'],cat:'health',type:'full',remote:false,sal:['700 – 950 دينار','JOD 700 – 950'],sk:[sk('رعاية المرضى','Patient care'),sk('إسعافات أولية','First aid'),sk('العمل الجماعي','Teamwork')],d:['رعاية المرضى في أقسام التنويم ضمن نظام ورديات واضح وبيئة داعمة.','Care for inpatients on a clear shift system in a supportive environment.']},
  {id:'j6',ago:5,title:['مدرّس رياضيات','Math Teacher'],co:['أكاديمية المستقبل','Future Academy'],loc:['الدار البيضاء','Casablanca'],cat:'education',type:'part',remote:false,sal:['بالساعة','Hourly'],sk:[sk('التدريس','Teaching'),sk('الرياضيات','Mathematics'),sk('التواصل','Communication')],d:['حصص مسائية لطلاب المرحلة الثانوية مع مواد جاهزة ودعم من المنسقين.','Evening classes for high-school students with ready materials and coordinator support.']},
  {id:'j7',ago:6,title:['كهربائي صيانة','Maintenance Electrician'],co:['البناء الحديث','Modern Build Co.'],loc:['جدة','Jeddah'],cat:'crafts',type:'contract',remote:false,sal:['حسب الاتفاق','Negotiable'],sk:[sk('تمديدات كهربائية','Electrical wiring'),sk('كشف الأعطال','Troubleshooting'),sk('السلامة','Safety')],d:['صيانة دورية وطارئة لمبانٍ سكنية وتجارية. الأدوات والنقل على الشركة.','Routine and emergency maintenance for residential and commercial buildings. Tools and transport provided.']},
  {id:'j8',ago:7,title:['مندوب مبيعات','Sales Representative'],co:['مصنع الواحة','Oasis Factory'],loc:['نواكشوط','Nouakchott'],cat:'sales',type:'full',remote:false,sal:['راتب + عمولة','Salary + commission'],sk:[sk('المبيعات','Sales'),sk('التفاوض','Negotiation'),sk('الفرنسية','French')],d:['زيارة العملاء وبناء علاقات طويلة الأمد وتحقيق أهداف شهرية واضحة.','Visit customers, build long-term relationships and hit clear monthly targets.']},
- {id:'j9',ago:9,title:['مترجم ومحرر محتوى','Translator & Content Editor'],co:['بوابة المعرفة','Knowledge Gate'],loc:['من أي مكان','Anywhere'],cat:'marketing',type:'freelance',remote:true,sal:['بالكلمة','Per word'],sk:[sk('الترجمة','Translation'),sk('التحرير','Editing'),sk('العربية','Arabic'),sk('الإنجليزية','English')],d:['ترجمة وتحرير مقالات ومحتوى تعليمي بين العربية والإنجليزية. العمل عن بُعد بمواعيد مرنة.','Translate and edit articles and educational content between Arabic and English. Remote with flexible deadlines.']},
+ {id:'j9',ago:9,title:['مترجم ومحرر محتوى','Translator & Content Editor'],co:['بوابة المعرفة','Knowledge Gate'],loc:['من أي مكان','Anywhere'],cat:'marketing',type:'freelance',remote:true,sal:['0.02 π للكلمة','0.02 π per word'],payPi:true,sk:[sk('الترجمة','Translation'),sk('التحرير','Editing'),sk('العربية','Arabic'),sk('الإنجليزية','English')],d:['ترجمة وتحرير مقالات ومحتوى تعليمي بين العربية والإنجليزية. العمل عن بُعد بمواعيد مرنة.','Translate and edit articles and educational content between Arabic and English. Remote with flexible deadlines.']},
  {id:'j10',ago:10,title:['متدرب تحليل بيانات','Data Analyst Intern'],co:['بنك الأفق','Ofoq Bank'],loc:['الكويت','Kuwait City'],cat:'tech',type:'intern',remote:false,sal:['مكافأة تدريب','Stipend'],sk:[sk('إكسل','Excel'),sk('SQL'),sk('بايثون','Python')],d:['برنامج تدريبي لستة أشهر على تحليل بيانات العملاء مع فرصة للتثبيت.','A six-month program analysing customer data with a path to a permanent role.']},
  {id:'j11',ago:12,title:['موظف استقبال وخدمة عملاء','Front Desk & Customer Service'],co:['فندق النخيل','Palm Hotel'],loc:['تونس','Tunis'],cat:'hosp',type:'full',remote:false,sal:['حسب الخبرة','Based on experience'],sk:[sk('خدمة العملاء','Customer service'),sk('الفرنسية','French'),sk('الإنجليزية','English')],d:['استقبال النزلاء والرد على الاستفسارات وتنسيق الحجوزات بلباقة واحترافية.','Welcome guests, answer enquiries and coordinate bookings with courtesy and professionalism.']}
 ];
@@ -316,13 +334,21 @@ const PEOPLE=[
  {id:'p7',n:'نور الدين',en:'Noureddine B.',h:['محلل بيانات','Data Analyst'],loc:['الكويت','Kuwait City'],sk:[sk('SQL'),sk('بايثون','Python'),sk('إكسل','Excel')],open:true},
  {id:'p8',n:'هدى إبراهيم',en:'Huda Ibrahim',h:['مترجمة ومحررة','Translator & Editor'],loc:['دبي','Dubai'],sk:[sk('الترجمة','Translation'),sk('التحرير','Editing'),sk('العربية','Arabic'),sk('الإنجليزية','English')],open:true}
 ];
+const TASKS=[
+ {id:'k1',ago:0,title:['ترجمة نص من 500 كلمة','Translate a 500-word text'],by:['بوابة المعرفة','Knowledge Gate'],cat:'marketing',reward:3,days:3,d:['ترجمة نص تعريفي من العربية إلى الإنجليزية بدقة وأسلوب سلس.','Translate an intro text from Arabic to English accurately and fluently.']},
+ {id:'k2',ago:1,title:['تصميم شعار لمتجر صغير','Design a logo for a small shop'],by:['متجر سحاب','Sahab Store'],cat:'design',reward:10,days:5,d:['شعار بسيط وواضح بثلاثة مقترحات، مع تسليم الملفات بصيغة PNG وSVG.','A simple, clear logo with three proposals, delivered as PNG and SVG.']},
+ {id:'k3',ago:2,title:['إدخال بيانات 100 منتج في جدول','Enter 100 products into a spreadsheet'],by:['مصنع الواحة','Oasis Factory'],cat:'admin',reward:2,days:2,d:['نقل بيانات منتجات من صور إلى جدول منظم بالاسم والسعر والكمية.','Copy product data from photos into a tidy sheet with name, price and quantity.']},
+ {id:'k4',ago:2,title:['كتابة 5 منشورات لوسائل التواصل','Write 5 social media posts'],by:['استوديو ألوان','Alwan Studio'],cat:'marketing',reward:4,days:4,d:['خمسة منشورات قصيرة بأسلوب ودّي لعلامة تجارية ناشئة.','Five short, friendly posts for an emerging brand.']},
+ {id:'k5',ago:4,title:['تصوير 10 منتجات بالجوال','Photograph 10 products with a phone'],by:['فندق النخيل','Palm Hotel'],cat:'design',reward:5,days:3,d:['صور واضحة بخلفية بيضاء وإضاءة جيدة لعشرة منتجات من الهدايا.','Clear photos on a white background with good lighting for ten gift items.']},
+ {id:'k6',ago:6,title:['تصحيح معادلات جدول إكسل','Fix formulas in an Excel sheet'],by:['مجموعة الأمانة','Al Amana Group'],cat:'finance',reward:3,days:2,d:['مراجعة معادلات تقرير شهري وإصلاح الأخطاء في المجاميع.','Review the formulas of a monthly report and fix errors in the totals.']}
+];
 const COLORS=['#0A6B52','#1F5FBF','#8A3FC0','#C2410C','#0F766E','#B4236B','#475569','#9A6A00'];
 
 /* ---------- state ---------- */
 const KEY='jobs_app_v1';
 function defaults(){return{
- lang:'ar',theme:'auto',user:null,payments:[],role:null,tab:'jobs',actTab:'apps',demoHidden:false,
- f:{q:'',cat:'all',type:'all',remote:false,sort:'new'},tq:'',
+ lang:'ar',theme:'auto',user:null,payments:[],tasks:[],taken:[],taskTab:'open',role:null,tab:'jobs',actTab:'apps',demoHidden:false,
+ f:{q:'',cat:'all',type:'all',remote:false,pi:false,sort:'new'},tq:'',
  profile:{name:'',headline:'',country:'',loc:'',area:'',about:'',skills:'',exp:'',exps:[],open:true},
  company:{name:'',industry:'',size:'2',site:'',about:'',country:'',loc:'',area:''},me:null,
  saved:[],apps:[],conns:[],invited:[],
@@ -349,6 +375,7 @@ const IC={
  users:'<circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-3.5 3-5.5 7-5.5s7 2 7 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c2.4.6 4 2.2 4 5.2"/>',
  plus:'<path d="M12 5v14M5 12h14"/>',
  check:'<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+ task:'<rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8.5 12 2.5 2.5 4.5-5"/>',
  close:'<path d="M6 6l12 12M18 6 6 18"/>',
  sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
  moon:'<path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/>',
@@ -417,7 +444,7 @@ function isDark(){return S.theme==='dark'||(S.theme==='auto'&&window.matchMedia&
 /* ---------- views ---------- */
 function header(){
   const emp=S.role==='employer';
-  const tabs=[['jobs','brief',t('t_jobs')],['talent','users',t('t_talent')],['activity',emp?'building':'bookmark',emp?t('t_posts'):t('t_apps')],['profile','user',emp?t('t_company'):t('t_profile')]];
+  const tabs=[['jobs','brief',t('t_jobs')],['tasks','task',t('t_tasks')],['talent','users',t('t_talent')],['activity',emp?'building':'bookmark',emp?t('t_posts'):t('t_apps')],['profile','user',emp?t('t_company'):t('t_profile')]];
   return '<header class="top"><div class="top-in">'+
    '<button class="brand" data-a="tab" data-id="jobs" aria-label="Jobs">'+LOGO_SVG+'<b>Jobs</b></button>'+
    '<nav class="tabs" aria-label="Main">'+tabs.map(x=>'<button class="tab" data-a="tab" data-id="'+x[0]+'"'+(S.tab===x[0]?' aria-current="page"':'')+'>'+ic(x[1])+'<span>'+x[2]+'</span></button>').join('')+'</nav>'+
@@ -445,6 +472,7 @@ function jobsPage(){
    '<select class="sel" data-f="cat" aria-label="'+t('f_cat')+'">'+selOptions(CATS,S.f.cat,t('all_cats'))+'</select>'+
    '<select class="sel" data-f="type" aria-label="'+t('f_type')+'">'+selOptions(TYPES,S.f.type,t('all_types'))+'</select>'+
    '<label class="chk"><input type="checkbox" data-f="remote"'+(S.f.remote?' checked':'')+'>'+t('remote')+'</label>'+
+   '<label class="chk"><input type="checkbox" data-f="pi"'+(S.f.pi?' checked':'')+'>π '+t('f_pi_only')+'</label>'+
    '<select class="sel" data-f="sort" aria-label="Sort"><option value="new"'+(S.f.sort==='new'?' selected':'')+'>'+t('sort_new')+'</option><option value="match"'+(S.f.sort==='match'?' selected':'')+'>'+t('sort_match')+'</option><option value="near"'+(S.f.sort==='near'?' selected':'')+'>'+t('sort_near')+'</option></select>'+
    '<button class="btn sm" data-a="geo">'+ic('pin')+t('geo_btn')+'</button><span class="count" id="count"></span></div>'+
    '<div id="joblist" class="grid"></div>';
@@ -456,7 +484,7 @@ function jobCard(j){
   return '<article class="card job" tabindex="0" role="button" data-a="job" data-id="'+esc(j.id)+'">'+
    '<div class="row">'+logo(L(j.co))+'<div class="grow"><h3>'+esc(L(j.title))+'</h3><div class="sub">'+esc(L(j.co))+'</div></div>'+
    '<button class="save" data-a="save" data-id="'+esc(j.id)+'" aria-pressed="'+saved+'" aria-label="'+t('save')+'">'+ic('bookmark')+'</button></div>'+
-   '<div class="chips"><span class="chip g">'+esc(L(TYPES[j.type]))+'</span>'+(j.remote?'<span class="chip s">'+t('remote')+'</span>':'')+'<span class="chip">'+esc(L(CATS[j.cat]||CATS.other))+'</span>'+(j.featured?'<span class="chip s">'+t('featured')+'</span>':'')+(j.own?'<span class="chip s">'+t('mine')+'</span>':'')+'</div>'+
+   '<div class="chips"><span class="chip g">'+esc(L(TYPES[j.type]))+'</span>'+(j.remote?'<span class="chip s">'+t('remote')+'</span>':'')+'<span class="chip">'+esc(L(CATS[j.cat]||CATS.other))+'</span>'+(j.payPi?'<span class="chip g">π '+t('f_pi_only')+'</span>':'')+(j.featured?'<span class="chip s">'+t('featured')+'</span>':'')+(j.own?'<span class="chip s">'+t('mine')+'</span>':'')+'</div>'+
    '<div class="meta"><span style="display:inline-flex;align-items:center;gap:4px;min-width:0">'+ic('pin').replace('<svg','<svg width="15" height="15"')+esc(L(j.loc))+esc(distTxt(j))+'</span>'+
    (m!==null?'<span class="match"><span class="ring" style="--p:'+m+'"><i>'+m+'</i></span>'+t('match')+'</span>':'<span>'+esc(ago(j.ts))+'</span>')+'</div>'+
   '</article>';
@@ -468,6 +496,7 @@ function renderList(){
     if(f.cat!=='all'&&j.cat!==f.cat)return false;
     if(f.type!=='all'&&j.type!==f.type)return false;
     if(f.remote&&!j.remote)return false;
+    if(f.pi&&!j.payPi)return false;
     if(q){const hay=[j.title[0],j.title[1],j.co[0],j.co[1],j.loc[0],j.loc[1]].concat(j.sk.map(s=>s[0]+' '+s[1])).join(' ').toLowerCase();if(!hay.includes(q))return false;}
     return true;
   });
@@ -483,7 +512,7 @@ function personCard(p){
   return '<article class="card"><div class="row">'+logo(personName(p))+'<div class="grow"><h3 style="font-size:16px">'+esc(personName(p))+'</h3><div class="sub">'+esc(L(p.h))+' · '+esc(L(p.loc))+'</div></div>'+(p.open?'<span class="chip g">'+t('open_work')+'</span>':'')+'</div>'+
    '<div class="chips" style="margin-top:10px">'+p.sk.map(s=>'<span class="chip">'+esc(L(s))+'</span>').join('')+'</div>'+
    '<div class="btns" style="margin-top:12px">'+(emp?'<button class="btn sm p" data-a="invite" data-id="'+p.id+'"'+(inv?' disabled':'')+'>'+ic('send')+(inv?t('invited'):t('invite'))+'</button>':'')+
-   '<button class="btn sm" data-a="connect" data-id="'+p.id+'">'+(on?ic('check')+t('connected'):ic('plus')+t('connect'))+'</button><span class="chip s" style="align-self:center">'+t('example')+'</span></div></article>';
+   '<button class="btn sm s" data-a="tipForm" data-id="'+p.id+'">'+ic('bolt')+t('tip_btn')+'</button><button class="btn sm" data-a="connect" data-id="'+p.id+'">'+(on?ic('check')+t('connected'):ic('plus')+t('connect'))+'</button><span class="chip s" style="align-self:center">'+t('example')+'</span></div></article>';
 }
 function renderTalent(){
   const box=$('#talentlist');if(!box)return;
@@ -521,7 +550,7 @@ function activityPage(){
 }
 function accountCard(){
   const u=S.user;if(!u)return '';
-  return '<div class="card" style="margin-bottom:14px"><div class="row">'+logo(u.name)+'<div class="grow"><b>'+esc(u.name)+'</b><div class="sub">'+(u.method==='pi'?t('acct_pi')+' · @'+esc(u.username):t('acct_local'))+'</div><div class="sub">'+(PI_SANDBOX?t('net_test'):t('net_main'))+'</div></div><button class="btn sm" data-a="logout">'+t('logout')+'</button></div></div>';
+  return '<div class="card" style="margin-bottom:14px"><div class="row">'+logo(u.name)+'<div class="grow"><b>'+esc(u.name)+'</b><div class="sub">'+(u.method==='pi'?t('acct_pi')+' · @'+esc(u.username):t('acct_local'))+'</div><div class="sub">'+(PI_SANDBOX?t('net_test'):t('net_main'))+'</div></div><button class="btn sm" data-a="logout">'+t('logout')+'</button></div></div>'+walletCard();
 }
 function profilePage(){
   if(S.role==='employer'){
@@ -552,7 +581,7 @@ function profilePage(){
 function footer(){return '<div class="foot"><b>Jobs</b> · '+esc(t('slogan'))+'</div>';}
 function render(){
   applyEnv();
-  const pages={jobs:jobsPage,talent:talentPage,activity:activityPage,profile:profilePage};
+  const pages={jobs:jobsPage,tasks:tasksPage,talent:talentPage,activity:activityPage,profile:profilePage};
   $('#app').innerHTML=header()+'<main class="wrap">'+(pages[S.tab]||jobsPage)()+footer()+'</main>';
   if(S.tab==='jobs')renderList();
   if(S.tab==='talent')renderTalent();
@@ -616,7 +645,7 @@ function jobModal(id){
   const done=S.apps.some(a=>a.jobId===id);
   const m=!emp?match(j,S.profile.skills):null;
   openModal(mhead(L(j.title),L(j.co)+' · '+place(j),logo(L(j.co),'lg'))+
-   '<div class="chips"><span class="chip g">'+esc(L(TYPES[j.type]))+'</span>'+(j.remote?'<span class="chip s">'+t('remote')+'</span>':'')+'<span class="chip">'+esc(L(CATS[j.cat]||CATS.other))+'</span><span class="chip">'+esc(ago(j.ts))+'</span>'+(distKm(j)!=null?'<span class="chip g">'+esc(fmtKm(distKm(j)))+'</span>':'')+(m!==null?'<span class="chip g">'+m+'% '+t('match')+'</span>':'')+'</div>'+
+   '<div class="chips"><span class="chip g">'+esc(L(TYPES[j.type]))+'</span>'+(j.remote?'<span class="chip s">'+t('remote')+'</span>':'')+'<span class="chip">'+esc(L(CATS[j.cat]||CATS.other))+'</span>'+(j.payPi?'<span class="chip g">π '+t('f_pi_only')+'</span>':'')+'<span class="chip">'+esc(ago(j.ts))+'</span>'+(distKm(j)!=null?'<span class="chip g">'+esc(fmtKm(distKm(j)))+'</span>':'')+(m!==null?'<span class="chip g">'+m+'% '+t('match')+'</span>':'')+'</div>'+
    (j.sal?'<h4>'+t('salary')+'</h4><p>'+esc(L(j.sal))+'</p>':'')+
    '<h4>'+t('about_job')+'</h4><p>'+esc(L(j.d))+'</p>'+
    '<h4>'+t('skills_req')+'</h4><div class="chips">'+j.sk.map(s=>'<span class="chip'+(!emp&&isHit(s)?' hit':'')+'">'+(!emp&&isHit(s)?'✓ ':'')+esc(L(s))+'</span>').join('')+'</div>'+
@@ -640,6 +669,7 @@ function postModal(){
    '<div class="two"><label class="f">'+t('area')+'<input class="in" id="j_area" value="'+esc(S.company.area)+'"></label><label class="f">'+t('f_sal')+'<input class="in" id="j_sal"></label></div>'+
    '<button type="button" class="btn sm" id="pinbtn" data-a="pinJob" style="justify-self:start">'+ic('pin')+'<span>'+t('pin_job')+'</span></button>'+
    '<label class="sw"><input type="checkbox" id="j_remote">'+t('remote')+'</label>'+
+   '<label class="sw"><input type="checkbox" id="j_pi">'+t('f_pi')+'</label>'+
    '<label class="f">'+t('f_sk')+' <small>'+t('f_sk_h')+'</small><input class="in" id="j_sk"></label>'+
    '<label class="f">'+t('f_desc')+' *<textarea class="in" id="j_desc"></textarea></label>'+
    '<div class="err" id="j_err"></div>'+
@@ -654,8 +684,82 @@ function applicantsModal(id){
     return '<div class="card" style="margin-bottom:10px;box-shadow:none"><div class="row">'+logo(personName(p))+'<div class="grow"><b>'+esc(personName(p))+'</b><div class="sub">'+esc(L(p.h))+' · '+esc(L(p.loc))+'</div></div>'+statusPill(a.status)+'</div>'+
      '<div class="chips" style="margin-top:10px">'+(m!==null?'<span class="chip g">'+m+'% '+t('match')+'</span>':'')+p.sk.map(s=>'<span class="chip">'+esc(L(s))+'</span>').join('')+'</div>'+
      (a.note?'<p style="margin-top:10px">'+esc(L(a.note))+'</p>':'')+
-     '<div class="btns" style="margin-top:12px"><button class="btn sm p" data-a="setStatus" data-id="'+esc(id)+'" data-pid="'+p.id+'" data-s="short">'+t('shortlist')+'</button><button class="btn sm d" data-a="setStatus" data-id="'+esc(id)+'" data-pid="'+p.id+'" data-s="rej">'+t('reject')+'</button></div></div>';
+     '<div class="btns" style="margin-top:12px"><button class="btn sm p" data-a="setStatus" data-id="'+esc(id)+'" data-pid="'+p.id+'" data-s="short">'+t('shortlist')+'</button><button class="btn sm d" data-a="setStatus" data-id="'+esc(id)+'" data-pid="'+p.id+'" data-s="rej">'+t('reject')+'</button><button class="btn sm s" data-a="tipForm" data-id="'+p.id+'">'+ic('bolt')+t('pay_app')+'</button></div></div>';
   }).join(''):'<div class="empty"><b>'+t('no_app')+'</b></div>'));
+}
+
+/* ---------- payments, tips, tasks ---------- */
+function unit(){return PI_SANDBOX?'Test-π':'π';}
+function payPi(o){
+  if(!S.user||S.user.method!=='pi'||!window.Pi){toast(t('pi_need'));return;}
+  const H={'Content-Type':'application/json'};
+  try{
+    piInit();
+    window.Pi.createPayment({amount:o.amount,memo:o.memo,metadata:o.meta||{}},{
+      onReadyForServerApproval:function(pid){return fetch('/api/approve',{method:'POST',headers:H,body:JSON.stringify({paymentId:pid})});},
+      onReadyForServerCompletion:function(pid,txid){
+        fetch('/api/complete',{method:'POST',headers:H,body:JSON.stringify({paymentId:pid,txid:txid})}).then(function(r){
+          if(!r.ok)throw new Error('complete');
+          S.payments.unshift({type:o.type,label:o.label||'',amount:o.amount,pid:pid,txid:txid,net:PI_SANDBOX?'testnet':'mainnet',ts:Date.now()});
+          if(o.done)o.done();
+          save();toast(t('pay_ok2'));render();
+        }).catch(function(){toast(t('pay_err'));});
+      },
+      onCancel:function(){toast(t('pay_cancel'));},
+      onError:function(){toast(t('pay_err'));}
+    });
+  }catch(e){toast(t('pay_err'));}
+}
+function payLabel(p){const ty=p.type||'feature';if(ty==='tip')return t('pl_tip')+' '+p.label;if(ty==='task')return t('pl_task')+' '+p.label;if(ty==='earn')return t('pl_earn')+' '+p.label;return t('pl_feature');}
+function walletCard(){
+  const ps=S.payments||[];
+  const paid=ps.filter(function(p){return p.type!=='earn';}).reduce(function(n,p){return n+(+p.amount||0);},0);
+  const earned=ps.filter(function(p){return p.type==='earn';}).reduce(function(n,p){return n+(+p.amount||0);},0);
+  const rows=ps.slice(0,8).map(function(p){const e=p.type==='earn';return '<div class="meta" style="padding:8px 0;border-top:1px solid var(--line)"><span style="min-width:0;overflow-wrap:anywhere">'+esc(payLabel(p))+'<br><small>'+esc(ago(p.ts))+'</small></span><b style="color:'+(e?'var(--brand)':'var(--ink)')+';white-space:nowrap">'+(e?'+':'-')+(+p.amount)+' '+(p.net==='mainnet'?'π':'Test-π')+'</b></div>';}).join('');
+  return '<div class="card" style="margin-bottom:14px"><div class="meta" style="margin-bottom:8px;flex-wrap:wrap"><b style="color:var(--ink)">'+t('pl_h')+'</b><span>'+t('pl_paid')+': '+(Math.round(paid*100)/100)+' · '+t('pl_earned')+': '+(Math.round(earned*100)/100)+'</span></div>'+(rows||'<div class="sub">'+t('pl_none')+'</div>')+'</div>';
+}
+function tipModal(pid){
+  const p=PEOPLE.find(function(x){return x.id===pid;});if(!p)return;
+  openModal(mhead(t('tip_t')+' '+personName(p),L(p.h),logo(personName(p),'lg'))+'<div class="form"><div class="btns">'+[1,2,5,10].map(function(n){return '<button type="button" class="btn sm" data-a="tipPreset" data-id="'+n+'">'+n+' '+unit()+'</button>';}).join('')+'</div>'+
+   '<label class="f">'+t('tip_amt')+' ('+unit()+')<input class="in" id="tip_amt" type="number" min="0.1" max="100" step="0.1" value="1"></label>'+
+   '<p class="sub">'+t('tip_note')+'</p><div class="err" id="tip_err"></div>'+
+   '<button class="btn p" data-a="sendTip" data-id="'+pid+'">'+ic('bolt')+t('tip_send')+'</button></div>');
+}
+function allTasks(){const seed=TASKS.map(function(x){return Object.assign({},x,{ts:Date.now()-x.ago*864e5,example:true});});return S.tasks.concat(seed);}
+function taskById(id){return allTasks().find(function(x){return x.id===id;});}
+function takenOf(id){return S.taken.find(function(x){return x.id===id;});}
+function taskPill(st){const m={taken:['viewed','tk_state_taken'],submitted:['new','tk_state_sub'],paid:['short','tk_state_paid']}[st]||['sent','tk_state_taken'];return '<span class="pill '+m[0]+'">'+t(m[1])+'</span>';}
+function taskCard(x){
+  const rec=takenOf(x.id);
+  return '<article class="card job" tabindex="0" role="button" data-a="task" data-id="'+esc(x.id)+'"><div class="row">'+logo(L(x.by))+'<div class="grow"><h3>'+esc(L(x.title))+'</h3><div class="sub">'+esc(L(x.by))+'</div></div>'+(rec?taskPill(rec.status):'')+'</div>'+
+   '<div class="chips"><span class="chip s">'+x.reward+' '+unit()+'</span><span class="chip">'+esc(L(CATS[x.cat]||CATS.other))+'</span><span class="chip">'+t('tk_days').replace('{n}',x.days)+'</span>'+(x.own?'<span class="chip g">'+t('tk_funded')+'</span>':'')+(x.example?'<span class="chip">'+t('example')+'</span>':'')+'</div>'+
+   '<div class="meta"><span>'+esc(ago(x.ts))+'</span></div></article>';
+}
+function tasksPage(){
+  let h='<div class="section-h" style="margin-top:4px"><h2>'+t('tasks_h')+'</h2><button class="btn p" data-a="taskForm">'+ic('plus')+t('post_task')+'</button></div><p class="sub" style="margin:-4px 0 12px">'+t('tasks_d')+'</p>'+
+   '<div class="filters" style="margin-top:0"><button class="btn sm'+(S.taskTab==='open'?' p':'')+'" data-a="taskTab" data-id="open">'+t('tk_open')+'</button><button class="btn sm'+(S.taskTab==='mine'?' p':'')+'" data-a="taskTab" data-id="mine">'+t('tk_mine')+'</button></div>';
+  const list=S.taskTab==='mine'?allTasks().filter(function(x){return x.own||takenOf(x.id);}):allTasks().filter(function(x){return !x.own;});
+  if(!list.length)return h+'<div class="empty"><b>'+t('tk_empty_mine')+'</b></div>';
+  return h+'<div class="grid">'+list.map(taskCard).join('')+'</div>';
+}
+function taskModal(id){
+  const x=taskById(id);if(!x)return;const rec=takenOf(id);let a='';
+  if(x.own)a='<span class="chip g">'+t('tk_funded')+'</span>';
+  else if(!rec)a='<button class="btn p" data-a="takeTask" data-id="'+esc(id)+'">'+ic('check')+t('tk_take')+'</button>';
+  else if(rec.status==='taken')a='<div class="form" style="width:100%"><label class="f">'+t('tk_work_l')+'<textarea class="in" id="tk_work"></textarea></label><button class="btn p" data-a="submitWork" data-id="'+esc(id)+'">'+ic('send')+t('tk_submit')+'</button></div>';
+  else if(rec.status==='submitted')a='<div style="width:100%"><p class="sub">'+t('tk_wait')+'</p><div class="btns" style="margin-top:10px"><button class="btn sm" data-a="simApprove" data-id="'+esc(id)+'">'+t('tk_sim')+'</button></div></div>';
+  else a='<span class="chip g">'+t('tk_paid').replace('{n}',x.reward)+'</span>';
+  openModal(mhead(L(x.title),L(x.by),logo(L(x.by),'lg'))+'<div class="chips"><span class="chip s">'+t('tk_reward')+': '+x.reward+' '+unit()+'</span><span class="chip">'+esc(L(CATS[x.cat]||CATS.other))+'</span><span class="chip">'+t('tk_days').replace('{n}',x.days)+'</span></div>'+
+   '<h4>'+t('about_job')+'</h4><p>'+esc(L(x.d))+'</p><div class="btns" style="margin-top:20px">'+a+'</div>');
+}
+function taskFormModal(){
+  openModal(mhead(t('post_task'),'')+'<div class="form"><label class="f">'+t('tk_title')+' *<input class="in" id="k_title"></label>'+
+   '<div class="two"><label class="f">'+t('f_cat')+'<select class="in" id="k_cat">'+Object.keys(CATS).map(function(k){return '<option value="'+k+'">'+esc(L(CATS[k]))+'</option>';}).join('')+'</select></label>'+
+   '<label class="f">'+t('tk_reward_l')+' *<input class="in" id="k_reward" type="number" min="0.1" max="100" step="0.1" value="1"></label></div>'+
+   '<label class="f">'+t('tk_days_l')+'<input class="in" id="k_days" type="number" min="1" max="60" value="7"></label>'+
+   '<label class="f">'+t('f_desc')+' *<textarea class="in" id="k_desc"></textarea></label>'+
+   '<p class="sub">'+t('tk_fund_note')+'</p><div class="err" id="k_err"></div>'+
+   '<div class="btns"><button class="btn p" data-a="publishTask">'+ic('bolt')+t('tk_publish')+'</button></div></div>');
 }
 
 /* ---------- actions ---------- */
@@ -685,7 +789,7 @@ function act(a,id,el,e){
      const title=$('#j_title').value.trim(),loc=$('#j_loc').value.trim(),desc=$('#j_desc').value.trim();
      if(!title||!loc||!desc){$('#j_err').textContent=t('req');break;}
      const co=S.company.name.trim()||(S.lang==='ar'?'شركتي':'My Company');
-     S.myJobs.unshift({id:'u'+Date.now(),own:true,ts:Date.now(),title:[title,title],co:[co,co],loc:[loc,loc],cat:$('#j_cat').value,type:$('#j_type').value,remote:$('#j_remote').checked,sal:$('#j_sal').value.trim()?[$('#j_sal').value.trim(),$('#j_sal').value.trim()]:null,sk:skillsOf($('#j_sk').value).map(s=>[s,s]),d:[desc,desc],area:$('#j_area').value.trim(),country:$('#j_country').value.trim(),geo:pinnedGeo,applicants:[]});
+     S.myJobs.unshift({id:'u'+Date.now(),own:true,ts:Date.now(),title:[title,title],co:[co,co],loc:[loc,loc],cat:$('#j_cat').value,type:$('#j_type').value,remote:$('#j_remote').checked,payPi:$('#j_pi').checked,sal:$('#j_sal').value.trim()?[$('#j_sal').value.trim(),$('#j_sal').value.trim()]:null,sk:skillsOf($('#j_sk').value).map(s=>[s,s]),d:[desc,desc],area:$('#j_area').value.trim(),country:$('#j_country').value.trim(),geo:pinnedGeo,applicants:[]});
      save();closeModal();toast(t('published'));S.tab='activity';render();break;}
    case 'delJob':S.myJobs=S.myJobs.filter(j=>j.id!==id);save();toast(t('deleted'));render();break;
    case 'applicants':applicantsModal(id);break;
@@ -693,7 +797,7 @@ function act(a,id,el,e){
    case 'connect':{const i=S.conns.indexOf(id);if(i>=0)S.conns.splice(i,1);else S.conns.push(id);save();renderTalent();break;}
    case 'invite':if(!S.invited.includes(id))S.invited.push(id);save();toast(t('invited'));renderTalent();break;
    case 'actTab':S.actTab=id;save();render();break;
-   case 'clearF':S.f={q:'',cat:'all',type:'all',remote:false,sort:'new'};save();render();break;
+   case 'clearF':S.f={q:'',cat:'all',type:'all',remote:false,pi:false,sort:'new'};save();render();break;
    case 'saveProfile':readProfileForm();save();toast(t('profile_saved'));render();break;
    case 'addExp':{readProfileForm();const ti=$('#e_title').value.trim();if(!ti){toast(t('e_need'));break;}
      S.profile.exps.push({title:ti,org:$('#e_org').value.trim(),years:$('#e_years').value.trim()});save();render();break;}
@@ -701,6 +805,25 @@ function act(a,id,el,e){
    case 'geo':locate(true);break;
    case 'geoSave':readProfileForm();locate(false);break;
    case 'pinJob':pinJobGeo();break;
+   case 'tipForm':tipModal(id);break;
+   case 'tipPreset':{const i=$('#tip_amt');if(i)i.value=id;break;}
+   case 'sendTip':{const p=PEOPLE.find(function(x){return x.id===id;});const amt=parseFloat(($('#tip_amt')||{}).value);if(!p)break;
+     if(!(amt>=0.1&&amt<=100)){$('#tip_err').textContent=t('tip_bad');break;}
+     payPi({type:'tip',label:personName(p),amount:amt,memo:'Send Pi',meta:{to:p.id},done:closeModal});break;}
+   case 'taskForm':taskFormModal();break;
+   case 'taskTab':S.taskTab=id;save();render();break;
+   case 'task':taskModal(id);break;
+   case 'takeTask':S.taken.push({id:id,status:'taken',work:'',ts:Date.now()});save();toast(t('tk_taken'));render();taskModal(id);break;
+   case 'submitWork':{const w=(($('#tk_work')||{}).value||'').trim();if(!w){toast(t('tk_need_work'));break;}const r=takenOf(id);if(r){r.status='submitted';r.work=w;}save();toast(t('tk_submitted'));render();taskModal(id);break;}
+   case 'simApprove':{const r=takenOf(id),x=taskById(id);if(r&&x&&r.status==='submitted'){r.status='paid';S.payments.unshift({type:'earn',label:L(x.title),amount:x.reward,net:PI_SANDBOX?'testnet':'mainnet',ts:Date.now()});}save();render();taskModal(id);break;}
+   case 'publishTask':{
+     const title=$('#k_title').value.trim(),desc=$('#k_desc').value.trim(),rw=parseFloat($('#k_reward').value),days=parseInt($('#k_days').value,10)||7,cat=$('#k_cat').value;
+     if(!title||!desc||!(rw>=0.1&&rw<=100)){$('#k_err').textContent=t('tk_need');break;}
+     const by=(S.user&&S.user.name)||'';
+     payPi({type:'task',label:title,amount:rw,memo:'Fund task',meta:{},done:function(){
+       S.tasks.unshift({id:'k'+Date.now(),own:true,funded:true,ts:Date.now(),title:[title,title],by:[by,by],cat:cat,reward:rw,days:days,d:[desc,desc]});
+       S.tab='tasks';S.taskTab='mine';closeModal();toast(t('tk_posted'));}});
+     break;}
    case 'saveCompany':S.company={name:$('#c_name').value.trim(),industry:$('#c_ind').value.trim(),size:$('#c_size').value,country:$('#c_country').value.trim(),loc:$('#c_loc').value.trim(),area:$('#c_area').value.trim(),site:$('#c_site').value.trim(),about:$('#c_about').value.trim()};save();toast(t('company_saved'));render();break;
    case 'copyJob':{const j=jobById(id);if(!j)break;const txt=L(j.title)+' - '+L(j.co)+' - '+L(j.loc)+'\n'+L(j.d);
      if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(txt).then(()=>toast(t('copied')),()=>{});}break;}
@@ -714,7 +837,7 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&$('#overlay').innerHTML&&S.role&&S.user)closeModal();
-  if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('article[data-a="job"]')){e.preventDefault();act('job',e.target.dataset.id,e.target,e);}
+  if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('article[data-a="job"],article[data-a="task"]')){e.preventDefault();act(e.target.dataset.a,e.target.dataset.id,e.target,e);}
 });
 function onField(e){
   const f=e.target.dataset&&e.target.dataset.f;if(!f)return;
