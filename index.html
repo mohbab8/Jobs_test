@@ -209,6 +209,7 @@ const T={
  pl_task:['تمويل مهمة','Task funding'],pl_earn:['مكافأة مهمة (محاكاة)','Task reward (simulated)'],pl_paid:['المدفوع','Paid'],pl_earned:['المكتسب (محاكاة)','Earned (simulated)'],
  f_pi:['الراتب يُدفع بعملة Pi (π)','Salary is paid in Pi (π)'],
  post_fail:['تعذّر نشر الإعلان، حاول مرة أخرى','Could not publish, try again'],post_limit:['وصلت للحد الأقصى من الإعلانات','You reached the job limit'],del_fail:['تعذّر الحذف','Could not delete'],
+ app_fail:['تعذّرت العملية، حاول مرة أخرى','Something went wrong, try again'],app_share:['سيُرسل إلى صاحب الإعلان: اسمك، حسابك في Pi، مسماك المهني، مدينتك، مهاراتك ورسالتك.','The employer receives your name, Pi username, headline, city, skills and note.'],
  f_price:['السعر بالباي (π)','Price in Pi (π)'],price_l:['السعر','Price'],bad_price:['اكتب سعراً صحيحاً أكبر من صفر','Enter a valid price above zero'],f_pi_only:['يدفع بالباي','Pays in Pi'],pay_app:['أرسل دفعة Pi','Send Pi payment'],
  geo_btn:['استخدم موقعي','Use my location'],geo_set:['تم تحديد موقعك','Your location is set'],geo_unset:['لم يتم تحديد موقعك بعد','Location not set yet'],
  geo_denied:['تعذّر تحديد الموقع. فعّل إذن الموقع وحاول مرة أخرى.','Could not get your location. Allow location access and try again.'],
@@ -405,7 +406,39 @@ async function loadJobs(){
   try{const r=await fetch('/api/jobs');if(!r.ok)return;const d=await r.json();remoteJobs=d.jobs||[];
     if(S.tab==='jobs')renderList();else if(S.tab==='activity')render();}catch(e){}
 }
-function serverJobs(){return remoteJobs.map(fromRow);}
+let received=[];
+function applicantsOf(jobId){return received.filter(function(a){return a.job_id===jobId;}).map(function(a){const d=a.data||{},n=d.name||a.applicant_name||'';
+  return {pid:a.id,status:a.status,note:d.note?[d.note,d.note]:null,person:{id:a.id,n:n+' (@'+a.applicant_name+')',en:n+' (@'+a.applicant_name+')',h:[d.headline||'',d.headline||''],loc:[d.loc||'',d.loc||''],sk:(d.skills||[]).map(function(x){return [x,x];})}};});}
+function serverJobs(){return remoteJobs.map(function(row){const j=fromRow(row);if(j.own)j.applicants=applicantsOf(j.id);return j;});}
+async function loadApps(){
+  if(!S.user||S.user.method!=='pi')return;
+  const token=await getToken();if(!token)return;
+  try{const r=await fetch('/api/applications',{headers:{Authorization:'Bearer '+token}});if(r.status===401)piToken=null;if(!r.ok)return;
+    const d=await r.json();received=d.received||[];
+    (d.mine||[]).forEach(function(m){const st=m.status==='new'?'sent':m.status,a=S.apps.find(function(x){return x.jobId===m.job_id;});
+      if(a)a.status=st;else S.apps.unshift({jobId:m.job_id,note:'',status:st,ts:Date.parse(m.created_at)});});
+    save();if(S.tab==='activity')render();}catch(e){}
+}
+let applying=false;
+async function applyShared(id,note){
+  if(applying)return;applying=true;
+  try{
+    const token=await getToken();if(!token){toast(t('pi_need'));return;}
+    const p=S.profile;
+    const r=await fetch('/api/applications',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({jobId:id,note:note,name:p.name,headline:p.headline,loc:p.loc,skills:skillsOf(p.skills)})});
+    if(r.status===401)piToken=null;
+    if(!r.ok&&r.status!==409){toast(t('app_fail'));return;}
+    if(!S.apps.some(function(x){return x.jobId===id;}))S.apps.unshift({jobId:id,note:note,status:'sent',ts:Date.now()});
+    save();closeModal();toast(t('app_sent'));render();
+  }catch(e){toast(t('app_fail'));}
+  finally{applying=false;}
+}
+async function setShared(jobId,appId,status){
+  const token=await getToken();if(!token){toast(t('pi_need'));return;}
+  try{const r=await fetch('/api/applications',{method:'PATCH',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({id:appId,status:status})});
+    if(!r.ok)throw new Error('status');const a=received.find(function(x){return x.id===appId;});if(a)a.status=status;applicantsModal(jobId);}
+  catch(e){toast(t('app_fail'));}
+}
 function myList(){return serverJobs().filter(function(j){return j.own;}).concat(S.myJobs);}
 async function getToken(){
   if(piToken)return piToken;
@@ -420,7 +453,7 @@ async function publishShared(body){
     const r=await fetch('/api/jobs',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify(body)});
     const d=await r.json().catch(function(){return {};});
     if(!r.ok||!d.job){if(r.status===401)piToken=null;const er=$('#j_err');if(er)er.textContent=t(d.error==='limit'?'post_limit':'post_fail');return;}
-    remoteJobs.unshift(d.job);closeModal();toast(t('published'));S.tab='activity';render();
+    remoteJobs.unshift(d.job);closeModal();toast(t('published'));S.tab='activity';render();loadApps();
   }catch(e){const er=$('#j_err');if(er)er.textContent=t('post_fail');}
   finally{posting=false;}
 }
@@ -722,7 +755,7 @@ function jobModal(id){
 function applyModal(id){
   const j=jobById(id);if(!j)return;
   if(!S.profile.name.trim()){openModal(mhead(t('apply_t')+' '+L(j.title),'')+'<p>'+t('need_profile')+'</p><div class="btns" style="margin-top:16px"><button class="btn p" data-a="goProfile">'+t('go_profile')+'</button></div>');return;}
-  openModal(mhead(t('apply_t')+' '+L(j.title),L(j.co))+'<div class="form"><label class="f">'+t('note_l')+'<textarea class="in" id="a_note" placeholder="'+esc(t('note_ph'))+'"></textarea></label><div class="btns"><button class="btn p" data-a="sendApp" data-id="'+esc(id)+'">'+ic('send')+t('send_app')+'</button></div></div>');
+  openModal(mhead(t('apply_t')+' '+L(j.title),L(j.co))+'<div class="form"><label class="f">'+t('note_l')+'<textarea class="in" id="a_note" placeholder="'+esc(t('note_ph'))+'"></textarea></label>'+(j.server?'<p class="sub">'+t('app_share')+'</p>':'')+'<div class="btns"><button class="btn p" data-a="sendApp" data-id="'+esc(id)+'">'+ic('send')+t('send_app')+'</button></div></div>');
 }
 function postModal(){
   pinnedGeo=null;
@@ -745,12 +778,12 @@ function applicantsModal(id){
   const j=myList().find(x=>x.id===id);if(!j)return;
   const list=j.applicants||[];
   openModal(mhead(t('applicants'),L(j.title))+(list.length?list.map(a=>{
-    const p=PEOPLE.find(x=>x.id===a.pid);if(!p)return '';
+    const p=a.person||PEOPLE.find(x=>x.id===a.pid);if(!p)return '';
     const m=match(j,p.sk.map(s=>s[0]+','+s[1]).join(','));
     return '<div class="card" style="margin-bottom:10px;box-shadow:none"><div class="row">'+logo(personName(p))+'<div class="grow"><b>'+esc(personName(p))+'</b><div class="sub">'+esc(L(p.h))+' · '+esc(L(p.loc))+'</div></div>'+statusPill(a.status)+'</div>'+
      '<div class="chips" style="margin-top:10px">'+(m!==null?'<span class="chip g">'+m+'% '+t('match')+'</span>':'')+p.sk.map(s=>'<span class="chip">'+esc(L(s))+'</span>').join('')+'</div>'+
      (a.note?'<p style="margin-top:10px">'+esc(L(a.note))+'</p>':'')+
-     '<div class="btns" style="margin-top:12px"><button class="btn sm p" data-a="setStatus" data-id="'+esc(id)+'" data-pid="'+p.id+'" data-s="short">'+t('shortlist')+'</button><button class="btn sm d" data-a="setStatus" data-id="'+esc(id)+'" data-pid="'+p.id+'" data-s="rej">'+t('reject')+'</button><button class="btn sm s" data-a="tipForm" data-id="'+p.id+'">'+ic('bolt')+t('pay_app')+'</button></div></div>';
+     '<div class="btns" style="margin-top:12px"><button class="btn sm p" data-a="setStatus" data-id="'+esc(id)+'" data-pid="'+p.id+'" data-s="short">'+t('shortlist')+'</button><button class="btn sm d" data-a="setStatus" data-id="'+esc(id)+'" data-pid="'+p.id+'" data-s="rej">'+t('reject')+'</button>'+(a.person?'':'<button class="btn sm s" data-a="tipForm" data-id="'+p.id+'">'+ic('bolt')+t('pay_app')+'</button>')+'</div></div>';
   }).join(''):'<div class="empty"><b>'+t('no_app')+'</b></div>'));
 }
 
@@ -835,11 +868,11 @@ function act(a,id,el,e){
    case 'piLogin':piLogin();break;
    case 'localLogin':{const n=($('#a_user')||{}).value||'';if(!n.trim()){$('#a_err').textContent=t('a_need_name');break;}
      S.user={method:'local',name:n.trim(),username:'',uid:''};if(!S.profile.name)S.profile.name=n.trim();save();closeModal();render();break;}
-   case 'logout':S.user=null;S.role=null;piToken=null;save();closeModal();render();break;
+   case 'logout':received=[];S.apps=[];S.user=null;S.role=null;piToken=null;save();closeModal();render();break;
    case 'payJob':payJob(id);break;
    case 'testPi':sendTestPi();break;
    case 'close':closeModal();break;
-   case 'tab':S.tab=id;save();closeModal();render();if(id==='jobs'||id==='activity')loadJobs();window.scrollTo(0,0);break;
+   case 'tab':S.tab=id;save();closeModal();render();if(id==='jobs'||id==='activity')loadJobs();if(id==='activity')loadApps();window.scrollTo(0,0);break;
    case 'lang':S.lang=S.lang==='ar'?'en':'ar';save();render();break;
    case 'theme':S.theme=isDark()?'light':'dark';save();render();break;
    case 'hideDemo':S.demoHidden=true;save();render();break;
@@ -850,7 +883,7 @@ function act(a,id,el,e){
      if(el.dataset.keep){jobModal(id);}else{const sc=window.scrollY;render();window.scrollTo(0,sc);}break;}
    case 'applyForm':if(S.role==='employer'){toast(t('emp_view'));break;}applyModal(id);break;
    case 'goProfile':S.tab='profile';save();closeModal();render();break;
-   case 'sendApp':{if(S.apps.some(x=>x.jobId===id))break;const note=($('#a_note')||{}).value||'';S.apps.unshift({jobId:id,note:note,status:'sent',ts:Date.now()});save();closeModal();toast(t('app_sent'));render();break;}
+   case 'sendApp':{if(S.apps.some(x=>x.jobId===id))break;const note=($('#a_note')||{}).value||'';const jb=jobById(id);if(jb&&jb.server){applyShared(id,note);break;}S.apps.unshift({jobId:id,note:note,status:'sent',ts:Date.now()});save();closeModal();toast(t('app_sent'));render();break;}
    case 'postForm':postModal();break;
    case 'submitPost':{
      const title=$('#j_title').value.trim(),loc=$('#j_loc').value.trim(),desc=$('#j_desc').value.trim();
@@ -863,7 +896,7 @@ function act(a,id,el,e){
      save();closeModal();toast(t('published'));S.tab='activity';render();break;}
    case 'delJob':if(remoteJobs.some(x=>x.id===id)){deleteShared(id);break;}S.myJobs=S.myJobs.filter(j=>j.id!==id);save();toast(t('deleted'));render();break;
    case 'applicants':applicantsModal(id);break;
-   case 'setStatus':{const j=S.myJobs.find(x=>x.id===id);const ap=j&&(j.applicants||[]).find(x=>x.pid===el.dataset.pid);if(ap){ap.status=el.dataset.s;save();applicantsModal(id);}break;}
+   case 'setStatus':{if(received.some(x=>x.id===el.dataset.pid)){setShared(id,el.dataset.pid,el.dataset.s);break;}const j=S.myJobs.find(x=>x.id===id);const ap=j&&(j.applicants||[]).find(x=>x.pid===el.dataset.pid);if(ap){ap.status=el.dataset.s;save();applicantsModal(id);}break;}
    case 'connect':{const i=S.conns.indexOf(id);if(i>=0)S.conns.splice(i,1);else S.conns.push(id);save();renderTalent();break;}
    case 'invite':if(!S.invited.includes(id))S.invited.push(id);save();toast(t('invited'));renderTalent();break;
    case 'actTab':S.actTab=id;save();render();break;
