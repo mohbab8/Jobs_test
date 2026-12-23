@@ -579,11 +579,35 @@ function profilePage(){
    '<label class="sw"><input type="checkbox" id="p_open"'+(p.open?' checked':'')+'>'+t('open_l')+'</label>'+
    '<div class="btns"><button class="btn p" data-a="saveProfile">'+ic('check')+t('save_profile')+'</button></div></div></div>';
 }
+/* ---------- Testnet: send test Pi to visitor ---------- */
+let testMsg='',testBusy=false;
+function testPiCard(){
+  if(!PI_SANDBOX)return '';
+  const ar=S.lang==='ar';
+  return '<div class="card" style="margin:14px 0;text-align:center"><button class="btn p" data-a="testPi"'+(testBusy?' disabled':'')+'>'+ic('bolt')+(ar?'استلم Pi تجريبي':'Get test Pi')+'</button>'+
+   (testMsg?'<div class="sub" role="status" style="margin-top:8px">'+esc(testMsg)+'</div>':'')+'</div>';
+}
+async function sendTestPi(){
+  if(testBusy)return;
+  const ar=S.lang==='ar';
+  if(!window.Pi){toast(t('pi_missing'));return;}
+  testBusy=true;testMsg=ar?'جارٍ الإرسال...':'Sending...';render();
+  try{
+    piInit();
+    const auth=await window.Pi.authenticate(['username','payments','wallet_address'],onIncomplete);
+    const r=await fetch('/api/send-test',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({accessToken:auth.accessToken})});
+    const d=await r.json().catch(function(){return {};});
+    const errs={login:['تعذر التحقق من حسابك','Could not verify your account'],already:['سبق أن طلبت المبلغ','You already requested it'],limit:['انتهت الكمية المتاحة','No more available']};
+    const er=errs[d.error]||['فشل الإرسال','Sending failed'];
+    testMsg=d.ok?(ar?'✅ تم إرسال ':'✅ Sent ')+d.amount+' Test-π':er[ar?0:1];
+  }catch(e){testMsg=ar?'تعذر الإرسال. افتح التطبيق من Pi Browser':'Could not send. Open the app in Pi Browser';}
+  testBusy=false;render();
+}
 function footer(){return '<div class="foot"><b>Jobs</b> · '+esc(t('slogan'))+'</div>';}
 function render(){
   applyEnv();
   const pages={jobs:jobsPage,tasks:tasksPage,talent:talentPage,activity:activityPage,profile:profilePage};
-  $('#app').innerHTML=header()+'<main class="wrap">'+(pages[S.tab]||jobsPage)()+footer()+'</main>';
+  $('#app').innerHTML=header()+'<main class="wrap">'+(pages[S.tab]||jobsPage)()+(S.tab==='jobs'||!pages[S.tab]?testPiCard():'')+footer()+'</main>';
   if(S.tab==='jobs')renderList();
   if(S.tab==='talent')renderTalent();
   if(!S.user){if(!$('#overlay').querySelector('[data-auth]'))authModal();}
@@ -596,7 +620,7 @@ function authModal(){
    '<div class="form"><label class="f">'+t('a_name')+'<input class="in" id="a_user" autocomplete="name"></label><div class="err" id="a_err"></div><button class="btn" data-a="localLogin">'+t('a_go')+'</button></div>'+
    '<p class="sub" style="margin-top:14px;text-align:center">'+t('a_note')+'</p>');
 }
-function piInit(){try{if(window.Pi&&!piInit.done){window.Pi.init({version:'2.0',sandbox:PI_SANDBOX});piInit.done=true;}}catch(e){}}
+function piInit(){try{if(window.Pi&&!piInit.done){window.Pi.init({version:'2.0',sandbox:false});piInit.done=true;}}catch(e){}}
 function onIncomplete(p){try{if(p&&p.identifier&&p.transaction&&p.transaction.txid){fetch('/api/complete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({paymentId:p.identifier,txid:p.transaction.txid})}).catch(function(){});}}catch(e){}}
 async function piLogin(){
   if(!window.Pi){toast(t('pi_missing'));return;}
@@ -772,6 +796,7 @@ function act(a,id,el,e){
      S.user={method:'local',name:n.trim(),username:'',uid:''};if(!S.profile.name)S.profile.name=n.trim();save();closeModal();render();break;}
    case 'logout':S.user=null;S.role=null;piToken=null;save();closeModal();render();break;
    case 'payJob':payJob(id);break;
+   case 'testPi':sendTestPi();break;
    case 'close':closeModal();break;
    case 'tab':S.tab=id;save();closeModal();render();window.scrollTo(0,0);break;
    case 'lang':S.lang=S.lang==='ar'?'en':'ar';save();render();break;
