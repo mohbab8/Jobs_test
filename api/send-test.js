@@ -37,14 +37,14 @@ module.exports = async (req, res) => {
     uid = (await me.json()).uid;
 
     const count = await db("?select=uid", { headers: { Prefer: "count=exact", Range: "0-0" } });
-    if (!count.ok) throw new Error("database");
+    if (!count.ok) throw new Error(`database ${count.status} ${await count.text()}`);
     if (Number(count.headers.get("content-range").split("/")[1]) >= MAX_USERS)
       return res.status(429).json({ error: "limit" });
 
     // حجز المستخدم أولاً: uid مفتاح فريد، فلا يأخذ مرتين
     const claim = await db("", { method: "POST", body: JSON.stringify({ uid }) });
     if (claim.status === 409) return res.status(409).json({ error: "already" });
-    if (!claim.ok) throw new Error("database");
+    if (!claim.ok) throw new Error(`database ${claim.status} ${await claim.text()}`);
     claimed = true;
 
     pi = new PiNetwork(process.env.PI_API_KEY, process.env.PI_WALLET_SEED);
