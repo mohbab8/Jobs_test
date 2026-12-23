@@ -208,6 +208,7 @@ const T={
  pl_h:['سجل المدفوعات','Payment history'],pl_none:['لا توجد مدفوعات بعد','No payments yet'],pl_feature:['تمييز إعلان','Featured job'],pl_tip:['إرسال إلى','Sent to'],
  pl_task:['تمويل مهمة','Task funding'],pl_earn:['مكافأة مهمة (محاكاة)','Task reward (simulated)'],pl_paid:['المدفوع','Paid'],pl_earned:['المكتسب (محاكاة)','Earned (simulated)'],
  f_pi:['الراتب يُدفع بعملة Pi (π)','Salary is paid in Pi (π)'],
+ post_fail:['تعذّر نشر الإعلان، حاول مرة أخرى','Could not publish, try again'],post_limit:['وصلت للحد الأقصى من الإعلانات','You reached the job limit'],del_fail:['تعذّر الحذف','Could not delete'],
  f_price:['السعر بالباي (π)','Price in Pi (π)'],price_l:['السعر','Price'],bad_price:['اكتب سعراً صحيحاً أكبر من صفر','Enter a valid price above zero'],f_pi_only:['يدفع بالباي','Pays in Pi'],pay_app:['أرسل دفعة Pi','Send Pi payment'],
  geo_btn:['استخدم موقعي','Use my location'],geo_set:['تم تحديد موقعك','Your location is set'],geo_unset:['لم يتم تحديد موقعك بعد','Location not set yet'],
  geo_denied:['تعذّر تحديد الموقع. فعّل إذن الموقع وحاول مرة أخرى.','Could not get your location. Allow location access and try again.'],
@@ -286,7 +287,7 @@ const T={
  comp_h:['ملف المؤسسة','Company profile'],c_name:['اسم المؤسسة','Company name'],c_ind:['النشاط','Industry'],c_size:['حجم المؤسسة','Company size'],c_site:['الموقع الإلكتروني (اختياري)','Website (optional)'],c_about:['عن المؤسسة','About the company'],
  size_1:['فرد / مشروع صغير','Individual / micro'],size_2:['2 – 10 موظفين','2 – 10 staff'],size_3:['11 – 50 موظفاً','11 – 50 staff'],size_4:['51 – 500 موظف','51 – 500 staff'],size_5:['أكثر من 500','500+'],
  save_company:['حفظ بيانات المؤسسة','Save company'],company_saved:['تم حفظ بيانات المؤسسة','Company saved'],
- demo:['نسخة تجريبية: بياناتك محفوظة على جهازك فقط، والوظائف والأشخاص الظاهرون أمثلة.','Demo version: your data stays on this device, and the jobs and people shown are examples.'],
+ demo:['نسخة تجريبية: الإعلانات المنشورة بحساب Pi يراها الجميع، وبقية بياناتك تبقى على جهازك.','Demo version: jobs posted with a Pi account are public; your other data stays on this device.'],
  switch_role:['تبديل الدور','Switch role'],
  quote_l:['فكرة اليوم','Thought of the day'],
  hello:['مرحباً','Hello'],
@@ -394,7 +395,42 @@ function logo(name,cls){const n=String(name||'?').trim();return '<div class="log
 const LOGO_SVG='<svg width="38" height="38" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#0A6B52"/><rect x="8" y="23" width="6" height="9" rx="1.5" fill="#fff" opacity=".55"/><rect x="17" y="17" width="6" height="15" rx="1.5" fill="#fff" opacity=".8"/><rect x="26" y="10" width="6" height="22" rx="1.5" fill="#fff"/><circle cx="29" cy="6.5" r="3" fill="#F2A71B"/></svg>';
 function ago(ts){const d=Math.max(0,Math.floor((Date.now()-ts)/864e5));if(d===0)return t('today');if(d===1)return t('yest');return t('days_ago').replace('{n}',d);}
 function skillsOf(str){return String(str||'').split(/[,،\n]/).map(s=>s.trim()).filter(Boolean);}
-function allJobs(){const seed=SEED.map(j=>Object.assign({},j,{ts:Date.now()-j.ago*864e5,example:true}));return S.myJobs.concat(seed);}
+/* ---------- shared jobs (server) ---------- */
+let remoteJobs=[];
+function fromRow(row){const d=row.data||{},two=function(v){return [v||'',v||''];};
+  return {id:row.id,server:true,own:!!(S.user&&S.user.method==='pi'&&S.user.username===row.owner_name),ts:Date.parse(row.created_at),
+    title:two(d.title),co:two(d.co),loc:two(d.loc),area:d.area,country:d.country,d:two(d.desc),sal:d.sal?two(d.sal):null,
+    cat:d.cat,type:d.type,remote:d.remote,payPi:d.payPi,price:d.price,geo:d.geo,sk:(d.skills||[]).map(function(x){return [x,x];}),applicants:[]};}
+async function loadJobs(){
+  try{const r=await fetch('/api/jobs');if(!r.ok)return;const d=await r.json();remoteJobs=d.jobs||[];
+    if(S.tab==='jobs')renderList();else if(S.tab==='activity')render();}catch(e){}
+}
+function serverJobs(){return remoteJobs.map(fromRow);}
+function myList(){return serverJobs().filter(function(j){return j.own;}).concat(S.myJobs);}
+async function getToken(){
+  if(piToken)return piToken;
+  if(!window.Pi)return null;
+  try{piInit();const auth=await window.Pi.authenticate(['username','payments'],onIncomplete);piToken=auth.accessToken;return piToken;}catch(e){return null;}
+}
+let posting=false;
+async function publishShared(body){
+  if(posting)return;posting=true;
+  try{
+    const token=await getToken();if(!token){toast(t('pi_need'));return;}
+    const r=await fetch('/api/jobs',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify(body)});
+    const d=await r.json().catch(function(){return {};});
+    if(!r.ok||!d.job){if(r.status===401)piToken=null;const er=$('#j_err');if(er)er.textContent=t(d.error==='limit'?'post_limit':'post_fail');return;}
+    remoteJobs.unshift(d.job);closeModal();toast(t('published'));S.tab='activity';render();
+  }catch(e){const er=$('#j_err');if(er)er.textContent=t('post_fail');}
+  finally{posting=false;}
+}
+async function deleteShared(id){
+  const token=await getToken();if(!token){toast(t('pi_need'));return;}
+  try{const r=await fetch('/api/jobs?id='+encodeURIComponent(id),{method:'DELETE',headers:{Authorization:'Bearer '+token}});
+    if(!r.ok)throw new Error('delete');remoteJobs=remoteJobs.filter(function(x){return x.id!==id;});toast(t('deleted'));render();}
+  catch(e){toast(t('del_fail'));}
+}
+function allJobs(){const seed=SEED.map(j=>Object.assign({},j,{ts:Date.now()-j.ago*864e5,example:true}));return serverJobs().concat(S.myJobs,seed);}
 function jobById(id){return allJobs().find(j=>j.id===id);}
 function match(job,skillsStr){const mine=skillsOf(skillsStr).map(low);if(!mine.length||!job.sk.length)return null;const hit=job.sk.filter(p=>mine.includes(low(p[0]))||mine.includes(low(p[1]))).length;return Math.round(hit/job.sk.length*100);}
 function isHit(pair){const mine=skillsOf(S.profile.skills).map(low);return mine.includes(low(pair[0]))||mine.includes(low(pair[1]));}
@@ -531,13 +567,14 @@ function talentPage(){
 function statusPill(s){const m={new:['new','st_new'],sent:['sent','st_sent'],viewed:['viewed','st_viewed'],short:['short','st_short'],rej:['rej','st_rej']}[s]||['sent','st_sent'];return '<span class="pill '+m[0]+'">'+t(m[1])+'</span>';}
 function activityPage(){
   if(S.role==='employer'){
-    const total=S.myJobs.reduce((n,j)=>n+(j.applicants||[]).length,0);
-    const fresh=S.myJobs.reduce((n,j)=>n+(j.applicants||[]).filter(a=>a.status==='new').length,0);
-    let h='<div class="stats"><div class="stat"><b>'+S.myJobs.length+'</b><span>'+t('s_posts')+'</span></div><div class="stat"><b>'+total+'</b><span>'+t('s_applicants')+'</span></div><div class="stat"><b>'+fresh+'</b><span>'+t('s_new')+'</span></div></div>';
+    const posts=myList();
+    const total=posts.reduce((n,j)=>n+(j.applicants||[]).length,0);
+    const fresh=posts.reduce((n,j)=>n+(j.applicants||[]).filter(a=>a.status==='new').length,0);
+    let h='<div class="stats"><div class="stat"><b>'+posts.length+'</b><span>'+t('s_posts')+'</span></div><div class="stat"><b>'+total+'</b><span>'+t('s_applicants')+'</span></div><div class="stat"><b>'+fresh+'</b><span>'+t('s_new')+'</span></div></div>';
     h+='<div class="section-h"><h2>'+t('t_posts')+'</h2><button class="btn p" data-a="postForm">'+ic('plus')+t('post_job')+'</button></div>';
-    if(!S.myJobs.length)return h+'<div class="empty"><b>'+t('my_posts_e')+'</b>'+t('my_posts_d')+'</div>';
-    return h+'<div class="grid">'+S.myJobs.map(j=>{const n=(j.applicants||[]).length;return '<article class="card"><div class="row">'+logo(L(j.co))+'<div class="grow"><h3 style="font-size:17px">'+esc(L(j.title))+'</h3><div class="sub">'+esc(L(j.loc))+' · '+esc(ago(j.ts))+(j.price>0?' · '+esc(priceTxt(j)):'')+'</div></div>'+(j.example?'<span class="chip s">'+t('example')+'</span>':'')+'</div>'+
-      '<div class="btns" style="margin-top:12px"><button class="btn sm p" data-a="applicants" data-id="'+esc(j.id)+'">'+ic('users')+t('applicants')+' ('+n+')</button>'+(j.featured?'<span class="chip s" style="align-self:center">'+t('featured')+'</span>':'<button class="btn sm s" data-a="payJob" data-id="'+esc(j.id)+'">'+ic('bolt')+t('feature')+' · '+PI_FEATURE_PRICE+' '+(PI_SANDBOX?'Test-π':'π')+'</button>')+'<button class="btn sm" data-a="job" data-id="'+esc(j.id)+'">'+t('about_job')+'</button><button class="btn sm d" data-a="delJob" data-id="'+esc(j.id)+'">'+t('delete')+'</button></div></article>';}).join('')+'</div>';
+    if(!posts.length)return h+'<div class="empty"><b>'+t('my_posts_e')+'</b>'+t('my_posts_d')+'</div>';
+    return h+'<div class="grid">'+posts.map(j=>{const n=(j.applicants||[]).length;return '<article class="card"><div class="row">'+logo(L(j.co))+'<div class="grow"><h3 style="font-size:17px">'+esc(L(j.title))+'</h3><div class="sub">'+esc(L(j.loc))+' · '+esc(ago(j.ts))+(j.price>0?' · '+esc(priceTxt(j)):'')+'</div></div>'+(j.example?'<span class="chip s">'+t('example')+'</span>':'')+'</div>'+
+      '<div class="btns" style="margin-top:12px"><button class="btn sm p" data-a="applicants" data-id="'+esc(j.id)+'">'+ic('users')+t('applicants')+' ('+n+')</button>'+(j.server?'':j.featured?'<span class="chip s" style="align-self:center">'+t('featured')+'</span>':'<button class="btn sm s" data-a="payJob" data-id="'+esc(j.id)+'">'+ic('bolt')+t('feature')+' · '+PI_FEATURE_PRICE+' '+(PI_SANDBOX?'Test-π':'π')+'</button>')+'<button class="btn sm" data-a="job" data-id="'+esc(j.id)+'">'+t('about_job')+'</button><button class="btn sm d" data-a="delJob" data-id="'+esc(j.id)+'">'+t('delete')+'</button></div></article>';}).join('')+'</div>';
   }
   const short=S.apps.filter(a=>a.status==='short').length;
   let h='<div class="stats"><div class="stat"><b>'+S.apps.length+'</b><span>'+t('s_apps')+'</span></div><div class="stat"><b>'+S.saved.length+'</b><span>'+t('s_saved')+'</span></div><div class="stat"><b>'+short+'</b><span>'+t('s_short')+'</span></div></div>';
@@ -705,7 +742,7 @@ function postModal(){
    '<div class="btns"><button class="btn p" data-a="submitPost">'+ic('check')+t('publish')+'</button></div></div>');
 }
 function applicantsModal(id){
-  const j=S.myJobs.find(x=>x.id===id);if(!j)return;
+  const j=myList().find(x=>x.id===id);if(!j)return;
   const list=j.applicants||[];
   openModal(mhead(t('applicants'),L(j.title))+(list.length?list.map(a=>{
     const p=PEOPLE.find(x=>x.id===a.pid);if(!p)return '';
@@ -802,7 +839,7 @@ function act(a,id,el,e){
    case 'payJob':payJob(id);break;
    case 'testPi':sendTestPi();break;
    case 'close':closeModal();break;
-   case 'tab':S.tab=id;save();closeModal();render();window.scrollTo(0,0);break;
+   case 'tab':S.tab=id;save();closeModal();render();if(id==='jobs'||id==='activity')loadJobs();window.scrollTo(0,0);break;
    case 'lang':S.lang=S.lang==='ar'?'en':'ar';save();render();break;
    case 'theme':S.theme=isDark()?'light':'dark';save();render();break;
    case 'hideDemo':S.demoHidden=true;save();render();break;
@@ -821,9 +858,10 @@ function act(a,id,el,e){
      const pf=$('#j_price'),price=pf.value===''?null:Number(pf.value);
      if(pf.validity.badInput||(price!==null&&!(price>0))){$('#j_err').textContent=t('bad_price');break;}
      const co=S.company.name.trim()||(S.lang==='ar'?'شركتي':'My Company');
+     if(S.user&&S.user.method==='pi'){publishShared({title:title,co:co,loc:loc,desc:desc,cat:$('#j_cat').value,type:$('#j_type').value,remote:$('#j_remote').checked,payPi:$('#j_pi').checked||price!==null,price:price,sal:$('#j_sal').value.trim(),skills:skillsOf($('#j_sk').value),area:$('#j_area').value.trim(),country:$('#j_country').value.trim(),geo:pinnedGeo});break;}
      S.myJobs.unshift({id:'u'+Date.now(),own:true,ts:Date.now(),title:[title,title],co:[co,co],loc:[loc,loc],cat:$('#j_cat').value,type:$('#j_type').value,remote:$('#j_remote').checked,payPi:$('#j_pi').checked||price!==null,price:price,sal:$('#j_sal').value.trim()?[$('#j_sal').value.trim(),$('#j_sal').value.trim()]:null,sk:skillsOf($('#j_sk').value).map(s=>[s,s]),d:[desc,desc],area:$('#j_area').value.trim(),country:$('#j_country').value.trim(),geo:pinnedGeo,applicants:[]});
      save();closeModal();toast(t('published'));S.tab='activity';render();break;}
-   case 'delJob':S.myJobs=S.myJobs.filter(j=>j.id!==id);save();toast(t('deleted'));render();break;
+   case 'delJob':if(remoteJobs.some(x=>x.id===id)){deleteShared(id);break;}S.myJobs=S.myJobs.filter(j=>j.id!==id);save();toast(t('deleted'));render();break;
    case 'applicants':applicantsModal(id);break;
    case 'setStatus':{const j=S.myJobs.find(x=>x.id===id);const ap=j&&(j.applicants||[]).find(x=>x.pid===el.dataset.pid);if(ap){ap.status=el.dataset.s;save();applicantsModal(id);}break;}
    case 'connect':{const i=S.conns.indexOf(id);if(i>=0)S.conns.splice(i,1);else S.conns.push(id);save();renderTalent();break;}
@@ -882,6 +920,7 @@ document.addEventListener('input',onField);
 document.addEventListener('change',onField);
 
 render();
+loadJobs();
 })();
 </script>
 </body>
